@@ -1,0 +1,84 @@
+image: node:20
+
+pipelines:
+  branches:
+    prod:
+      - step:
+          name: Install & Build React App
+          caches:
+            - node
+          script:
+            - rm -rf node_modules .vite cache package-lock.json
+            - echo "Writing .env file"
+            - echo "VITE_API_URL=https://prodapi.homecaretoolbox.com" > .env
+            - echo "VITE_GOOGLE_MAP_KEY=$PRD_GOOGLE_MAP_KEY" >> .env
+            - echo "VITE_REACT_APP_SERVER_TYPE=prod" >> .env
+            - echo "VITE_AI_REPORTS_API_URL=ai-backend-prod.staff4u.ai" >> .env
+            - node -v
+            - npm install
+            - npm run build
+          artifacts:
+            - dist/**
+      - step:
+          name: Deploy to S3 & Invalidate CloudFront
+          script:
+            - apt-get update && apt-get install -y awscli
+            - aws configure set aws_access_key_id $AWS_ACCESS_KEY_ID
+            - aws configure set aws_secret_access_key $AWS_SECRET_ACCESS_KEY
+            - aws configure set region $AWS_REGION
+            - aws s3 sync dist/ s3://$PRD_S3_BUCKET_NAME --delete
+            - aws cloudfront create-invalidation --distribution-id $PRD_CLOUDFRONT_DISTRIBUTION_ID --paths "/*"
+
+    stage:
+      - step:
+          name: Install & Build React App
+          caches:
+            - node
+          script:
+            - rm -rf node_modules .vite cache package-lock.json
+            - echo "Writing .env file"
+            - echo "VITE_API_URL=https://stageapi.homecaretoolbox.com" > .env
+            - echo "VITE_GOOGLE_MAP_KEY=$STG_GOOGLE_MAP_KEY" >> .env
+            - echo "VITE_REACT_APP_SERVER_TYPE=stage" >> .env
+            - echo "VITE_AI_REPORTS_API_URL=ai-backend-dev.staff4u.ai" >> .env
+            - node -v
+            - npm install
+            - npm run build
+          artifacts:
+            - dist/**
+      - step:
+          name: Deploy to S3 & Invalidate CloudFront
+          script:
+            - apt-get update && apt-get install -y awscli
+            - aws configure set aws_access_key_id $AWS_ACCESS_KEY_ID
+            - aws configure set aws_secret_access_key $AWS_SECRET_ACCESS_KEY
+            - aws configure set region $AWS_REGION
+            - aws s3 sync dist/ s3://$STG_S3_BUCKET_NAME --delete
+            - aws cloudfront create-invalidation --distribution-id $STG_CLOUDFRONT_DISTRIBUTION_ID --paths "/*"
+
+    mysql-transition:
+      - step:
+          name: Install & Build React App
+          caches:
+            - node
+          script:
+            - rm -rf node_modules .vite cache package-lock.json
+            - echo "Writing .env file"
+            - echo "VITE_API_URL=https://mysqlstageapi.homecaretoolbox.com" > .env
+            - echo "VITE_GOOGLE_MAP_KEY=$STG_GOOGLE_MAP_KEY" >> .env
+            - echo "VITE_REACT_APP_SERVER_TYPE=stage" >> .env
+            - echo "VITE_AI_REPORTS_API_URL=ai-backend-dev.staff4u.ai" >> .env
+            - node -v
+            - npm install
+            - npm run build
+          artifacts:
+            - dist/**
+      - step:
+          name: Deploy to S3 & Invalidate CloudFront
+          script:
+            - apt-get update && apt-get install -y awscli
+            - aws configure set aws_access_key_id $AWS_ACCESS_KEY_ID
+            - aws configure set aws_secret_access_key $AWS_SECRET_ACCESS_KEY
+            - aws configure set region $AWS_REGION
+            - aws s3 sync dist/ s3://$MYSQL_STG_S3_BUCKET_NAME --delete
+            - aws cloudfront create-invalidation --distribution-id $MYSQL_STG_CLOUDFRONT_DISTRIBUTION_ID --paths "/*"
