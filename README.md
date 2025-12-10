@@ -339,3 +339,4 @@ Store.jsx
 | tailwind.config.js
 | vite.config.js
 # home_care
+# home_care
